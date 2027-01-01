@@ -491,7 +491,7 @@ $('outKey').addEventListener('click',e=>{const t=e.target.closest('button')?.dat
 $('tm').insertAdjacentHTML('afterend','<section id="lb" role="tabpanel" aria-labelledby="tabL" hidden><div class="bar2"><select id="lbY" aria-label="Season"></select><select id="lbT" aria-label="Pitch type"></select><label>Min. pitches <select id="lbN"></select></label></div><div class="scroll" id="lbS"></div><p class="hint" id="lbM" role="status"></p><button type="button" id="lbMore">Show more</button></section>');
 PANES.L='lb';
 let B={year:'2026',t:'all',min:0,sort:'all',up:false,rows:50},bAsk=0;
-const LCOLS=[['rank','Rank'],['name','Pitcher'],['team','Team'],['n','Pitches',0],['all','LiteStuff+',1],['R','vs. RHH',1],['L','vs. LHH',1],['within','vs. Same Pitch',1],['velo','Velo',1],['ivb','IVB',1],['hb','HB',1],['vaa','VAA Above Avg',2],['haa','HAA Above Avg',2]],SHAPE1=['ivb','hb','vaa','haa'];   // shape only means something for one pitch type
+const LCOLS=[['rank','Rank'],['name','Pitcher'],['team','Team'],['n','Pitches',0],['all','LiteStuff+',1],['same','vs. Same Hand',1],['opp','vs. Opposite Hand',1],['within','vs. Same Pitch',1],['velo','Velo',1],['ivb','IVB',1],['hb','HB',1],['vaa','VAA Above Avg',2],['haa','HAA Above Avg',2]],SHAPE1=['ivb','hb','vaa','haa'];   // shape only means something for one pitch type
 async function board(){
   if(!people.length)return;
   const f=`leaders-${B.year}.json`,mine=++bAsk;let raw;
@@ -501,13 +501,15 @@ async function board(){
   try{if(!files[f])$('lbM').textContent='Loading';raw=await(files[f]??=get(f))}catch{delete files[f];if(mine===bAsk)$('lbM').textContent='The leaderboard did not load. Reload the page.';return}
   if(mine!==bAsk)return;
   // "All pitches" weights each of his pitch types by how often he threw it.
-  const by={},keys=['all','R','L','velo','ivb','hb','vaa','haa','within'];
+  const who=Object.fromEntries(people.map(p=>[p.id,p])),by={},keys=['all','same','opp','velo','ivb','hb','vaa','haa','within'];
   for(const[id,t,n,...v]of raw){
     if(B.t!=='all'&&t!==B.t)continue;
     const T=D.types[t],r=by[id]??={id,n:0,...Object.fromEntries(keys.map(k=>[k,0]))};
+    if(who[id].l)[v[1],v[2]]=[v[2],v[1]];   // the file has vs. RHH then vs. LHH, which is same hand first only for righties
     v.push(100+10*(v[0]-T.mean)/T.sd);r.n+=n;keys.forEach((k,i)=>r[k]+=n*v[i]);
   }
-  const who=Object.fromEntries(people.map(p=>[p.id,p])),dir=B.up?1:-1,k=B.sort;
+  if(!LCOLS.some(c=>c[0]===B.sort))B.sort='all';
+  const dir=B.up?1:-1,k=B.sort;
   const rows=Object.values(by).filter(r=>r.n>=min).map(r=>{for(const q of keys)r[q]/=r.n;const p=who[r.id];return{...r,name:p.name,team:p.y[B.year][1]}});
   rows.sort((a,b)=>typeof a[k]==='string'?dir*a[k].localeCompare(b[k]):dir*(a[k]-b[k]));
   const cols=LCOLS.filter(([c])=>B.t!=='all'||!SHAPE1.includes(c));
